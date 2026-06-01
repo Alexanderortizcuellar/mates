@@ -1,0 +1,8 @@
+[
+  {
+    "id": "int: problem's id",
+    "type": "int: problem's type (mate in 1, mate in 2, mate in 3)",
+    "fen": "str: problem's position in fen notation",
+    "moves": "moves in algebraic notation, separated by semicolon, e.g. f2-f1;d2-f1;d3-d1"
+  }
+]

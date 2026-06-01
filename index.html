@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chess Puzzle Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./css/chessground.base.css" />
+    <link rel="stylesheet" href="./css/chessground.brown.css" />
+    <link rel="stylesheet" href="./css/chessground.cburnett.css" />
+    <style>
+      .chess-container {
+        width: 100%;
+        max-width: 500px;
+        aspect-ratio: 1/1;
+      }
+      .promotion-dialog {
+        display: none;
+        gap: 0.5rem;
+        padding: 1rem;
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 0.75rem;
+        position: fixed;
+        z-index: 1000;
+        box-shadow:
+          0 20px 25px -5px rgba(0, 0, 0, 0.1),
+          0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        transition: opacity 0.3s ease;
+        opacity: 0;
+      }
+      .promotion-dialog.show {
+        display: flex;
+        opacity: 1;
+      }
+      .promotion-dialog button {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        padding: 0.5rem 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .promotion-dialog button:hover {
+        background: #eff6ff;
+        border-color: #3b82f6;
+        color: #1d4ed8;
+      }
+      /* Custom scrollbar for puzzle list if we add it later */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #555;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-100 text-slate-900 min-h-screen font-sans">
+    <div class="max-w-6xl mx-auto p-4 md:p-8 flex flex-col lg:flex-row gap-8">
+      <!-- Left side: Board and Status -->
+      <div class="flex-1 flex flex-col items-center">
+        <div class="bg-white p-4 rounded-xl shadow-lg w-full max-w-[540px]">
+          <div
+            id="puzzle-status-bar"
+            class="flex justify-between items-center mb-4 px-2"
+          >
+            <span id="puzzle-info" class="font-bold text-lg text-slate-700"
+              >Loading...</span
+            >
+            <span
+              id="move-indicator"
+              class="text-sm font-semibold px-3 py-1 rounded-full bg-slate-200 uppercase"
+              >Wait</span
+            >
+          </div>
+
+          <div class="chess-container mx-auto"></div>
+
+          <div
+            id="feedback-message"
+            class="mt-4 text-center h-8 font-bold transition-all duration-300"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Right side: Controls -->
+      <div class="w-full lg:w-80 flex flex-col gap-6">
+        <!-- Puzzle Type Selection -->
+        <div class="bg-white p-6 rounded-xl shadow-md">
+          <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5 text-blue-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+              />
+            </svg>
+            Puzzle Type
+          </h2>
+          <div class="grid grid-cols-1 gap-2">
+            <button
+              class="type-filter-btn px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition"
+              data-type="all"
+            >
+              All Puzzles
+            </button>
+            <button
+              class="type-filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition"
+              data-type="1"
+            >
+              Mate in 1
+            </button>
+            <button
+              class="type-filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition"
+              data-type="2"
+            >
+              Mate in 2
+            </button>
+            <button
+              class="type-filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition"
+              data-type="3"
+            >
+              Mate in 3
+            </button>
+          </div>
+        </div>
+
+        <!-- Search and Navigation -->
+        <div class="bg-white p-6 rounded-xl shadow-md">
+          <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5 text-blue-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+            Navigation
+          </h2>
+          <div class="flex gap-2 mb-4">
+            <input
+              type="number"
+              id="puzzle-id-input"
+              placeholder="Puzzle ID"
+              class="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+            />
+            <button
+              id="go-to-puzzle"
+              class="bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-900 transition"
+            >
+              Go
+            </button>
+          </div>
+          <div class="flex flex-col gap-2">
+            <button
+              id="next-puzzle"
+              class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-700 shadow-md transition"
+            >
+              Next Random
+            </button>
+            <button
+              id="retry-puzzle"
+              class="w-full border-2 border-slate-200 text-slate-600 px-4 py-2 rounded-lg font-bold hover:bg-slate-50 transition"
+            >
+              Retry Position
+            </button>
+          </div>
+        </div>
+
+        <!-- Settings -->
+        <div class="bg-white p-6 rounded-xl shadow-md">
+          <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5 text-blue-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
+            Settings
+          </h2>
+          <label class="flex items-center cursor-pointer gap-3">
+            <div class="relative">
+              <input type="checkbox" id="automove-toggle" class="sr-only" />
+              <div
+                class="block bg-slate-300 w-10 h-6 rounded-full dot-bg"
+              ></div>
+              <div
+                class="dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition"
+              ></div>
+            </div>
+            <span class="text-sm font-medium text-slate-700"
+              >Auto-next when solved</span
+            >
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      #automove-toggle:checked ~ .dot {
+        transform: translateX(100%);
+        background-color: #ffffff;
+      }
+      #automove-toggle:checked ~ .dot-bg {
+        background-color: #2563eb;
+      }
+    </style>
+
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>
